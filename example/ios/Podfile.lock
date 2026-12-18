@@ -1374,7 +1374,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-skia-webgpu-video (0.2.0):
+  - react-native-skia-webgpu-video (0.3.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2323,7 +2323,7 @@ SPEC CHECKSUMS:
   React-microtasksnativemodule: 0207d6133274a7cbfc3d0dae326e3055c8cfcf9e
   React-mutationobservernativemodule: b97a67c29f724d18a92379e7390f24350acb433a
   react-native-skia: b936173410ca8a1465b751869214d7eaccac88ee
-  react-native-skia-webgpu-video: bf8ee58b5c3d4a2833953b8b34d3f633a23d4d59
+  react-native-skia-webgpu-video: fcfcc2ba552c9cce166ef42997f90afa6a677a6f
   react-native-webgpu: fe65a4c8e6dc77590ae1f8d2b477deed4a1c0345
   React-NativeModulesApple: 8cfb2f308f48c48068c96b932e7f0e4297c23342
   React-networking: 3325cf73ecbdaacab0da91260b094baf36061a56
