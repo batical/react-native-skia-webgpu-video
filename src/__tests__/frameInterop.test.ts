@@ -15,7 +15,7 @@ const mockCanvas = {
   dispose: jest.fn(),
 };
 const mockSurface = {
-  enableCheckedSubmissions: jest.fn(),
+  flushAsync: jest.fn(() => Promise.resolve()),
   getCanvas: jest.fn(() => mockCanvas),
   makeImageSnapshot: jest.fn(() => ({ dispose: jest.fn() })),
   flush: jest.fn(),
@@ -779,7 +779,6 @@ describe("Android RGBA Graphite upload", () => {
         expect(skia.Image.MakeRaster).not.toHaveBeenCalled();
         expect(mockCopy).not.toHaveBeenCalled();
         expect(mockWrapNative).not.toHaveBeenCalled();
-        expect(mockSurface.enableCheckedSubmissions).toHaveBeenCalledTimes(1);
         const write = mockWriteTexture.mock.invocationCallOrder[0]!;
         const snapshot =
           mockSurface.makeImageSnapshot.mock.invocationCallOrder[0]!;

@@ -4,7 +4,7 @@ import RNSkiaVideoModule from "../RNSkiaVideoModule";
 
 const mockCanvas = { dispose: jest.fn() };
 const mockSurface = {
-  enableCheckedSubmissions: jest.fn(),
+  flushAsync: jest.fn(() => Promise.resolve()),
   getCanvas: jest.fn(() => mockCanvas),
   flush: jest.fn(),
   dispose: jest.fn(),

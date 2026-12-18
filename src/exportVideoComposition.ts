@@ -144,6 +144,11 @@ type ExportState = {
   setupError?: unknown;
   poisoned?: boolean;
   hasRecorder?: boolean;
+  /** Settles once the GPU is done with the draws of the last frame
+   * submitted (`Surface.flushAsync()`); never rejects. */
+  flushed?: Promise<void> | null;
+  /** The GPU lost the draws of a frame: the export fails. */
+  lostDraws?: { error: unknown } | null;
 };
 
 let exportRuntime: WorkletRuntime | null = null;
@@ -298,6 +303,24 @@ const executeExport = <T>(args: VideoExportArguments<T>): Promise<void> =>
         state.window!.slots[state.window!.next]!.surface!.flush(true);
         state.unchecked = false;
       };
+      /** Fails the export when the GPU reported the draws of a frame lost.
+       * Not awaited per frame: Skia delivers the result through its
+       * readback thread, milliseconds after the GPU is done. */
+      const throwLostDraws = () => {
+        "worklet";
+        const lost = state.lostDraws;
+        if (!lost) return;
+        state.lostDraws = null;
+        throw lost.error;
+      };
+      /** Waits for the GPU's word on every frame submitted so far. */
+      const checkFrameDraws = async () => {
+        "worklet";
+        const flushed = state.flushed;
+        state.flushed = null;
+        if (flushed) await flushed;
+        throwLostDraws();
+      };
       const finish = async (
         error: unknown,
         aborted = false,
@@ -305,6 +328,14 @@ const executeExport = <T>(args: VideoExportArguments<T>): Promise<void> =>
       ) => {
         "worklet";
         const cleanup = { failure: error, failed, safeToRelease: true };
+        // The draws of a frame the export stopped on: lost ones fail it, as
+        // the frame may be in the file already.
+        try {
+          await checkFrameDraws();
+        } catch (e) {
+          if (!cleanup.failed) cleanup.failure = e;
+          cleanup.failed = true;
+        }
         // A rejected adapter drain cannot prove that it stopped reading
         // our pixels. Retain/account that session instead of recycling them.
         const clean = (fn: () => void) => {
@@ -434,6 +465,8 @@ const executeExport = <T>(args: VideoExportArguments<T>): Promise<void> =>
             return imported;
           });
           lap("importMs");
+          // A frame lost since: the file would hold it.
+          throwLostDraws();
           state.frames = owned;
           await state.processor?.prepareFrame({
             frames: owned,
@@ -491,7 +524,13 @@ const executeExport = <T>(args: VideoExportArguments<T>): Promise<void> =>
                 !!target &&
                 !afterDrawFrame &&
                 !state.processor;
-              surface.flush(!unchecked);
+              // Skia 3.14 polls Vulkan completion without holding up submits.
+              // Check the result asynchronously and keep the encoder's GPU
+              // wait deferred when the next frame can decode in parallel.
+              state.flushed = surface.flushAsync().catch((error: unknown) => {
+                if (!state.lostDraws) state.lostDraws = { error };
+              });
+              if (!unchecked) surface.flush(true);
               state.unchecked = unchecked;
               drawn.drained = true;
               lap("gpuMs");
@@ -591,6 +630,9 @@ const executeExport = <T>(args: VideoExportArguments<T>): Promise<void> =>
             return false;
           }
           if (state.index === nbFrames) {
+            // Every frame is in the file only if the GPU drew them all.
+            await checkFrameDraws();
+            lap("gpuMs");
             runWithVideoAutoreleasePool(() => state.encoder!.finishWriting());
             lap("encodeMs");
             if (profile && onProfile) {

@@ -2,16 +2,14 @@
 
 Open a pull request against `main`. Describe the problem, resulting behavior and relevant verification. Keep native resource ownership, cancellation and frame timestamps explicit when changing the video pipeline.
 
-The CI check is **Host checks**. It runs on Ubuntu 24.04 with Node.js 24, installs the committed npm lockfile, applies the version/hash guarded Skia patch, and checks the API, types, patch installer, benchmark harness, portable C++ policies and package output. It has read-only repository permissions and does not publish packages.
+The CI check is **Host checks**. It runs on Ubuntu 24.04 with Node.js 24, installs the committed npm lockfile, and checks the API, types, benchmark harness, portable C++ policies and package output. It has read-only repository permissions and does not publish packages.
 
 To reproduce its checks from the repository root:
 
 ```sh
 npm ci --ignore-scripts
-node scripts/apply-skia-canvas-patch.mjs
 npm test -- --ci
 npm run typecheck
-npm run test:package
 npm run benchmark:test
 node scripts/test-native.mjs --pure-only --asan
 npm run build

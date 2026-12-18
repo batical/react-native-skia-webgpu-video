@@ -92,9 +92,8 @@ export const buildReleaseNotes = ({ summary, version: next } = {}) => {
     `Requires **\`react-native-skia@${peers['react-native-skia']}\`** and **\`react-native-webgpu@${peers['react-native-webgpu']}\`**.`
       + (thanks.length ? ` Thanks to ${thanks.map((login) => `@${login}`).join(', ')} for contributing.` : ''),
     '## Install',
-    ['```sh', `npm install --save-exact ${pinned}`, `npm install --save-exact ${pkg.name}@${version}`,
-      'npx --no-install skia-video-patch-canvas', '```'].join('\n'),
-    `Add the last command to your app's \`postinstall\`, then rebuild the native app; see the [README](${repoUrl}/tree/v${version}#installation). The archive attached here is the same package, installable by URL.`,
+    ['```sh', `npm install --save-exact ${pinned}`, `npm install --save-exact ${pkg.name}@${version}`, '```'].join('\n'),
+    `Rebuild the native app; see the [README](${repoUrl}/tree/v${version}#installation). The archive attached here is the same package, installable by URL.`,
     `## Changes since ${tag ?? 'the start'}`,
     changes,
     status,

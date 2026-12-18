@@ -76,7 +76,7 @@ const mockMakeSurface = (_width: number, _height: number) => {
   };
   return {
     id,
-    enableCheckedSubmissions: jest.fn(),
+    flushAsync: jest.fn(() => Promise.resolve()),
     getCanvas: jest.fn(() => canvas),
     flush: jest.fn(),
     dispose: jest.fn(),
@@ -84,7 +84,7 @@ const mockMakeSurface = (_width: number, _height: number) => {
 };
 jest.mock("react-native-skia", () => ({
   Skia: {
-    __rnskvTrimRecorderCache: jest.fn(),
+    purgeGpuResources: jest.fn(),
     Surface: {
       MakeOffscreen: jest.fn((width: number, height: number) =>
         mockMakeSurface(width, height),
@@ -109,10 +109,8 @@ jest.mock("../RNSkiaVideoModule", () => ({
   },
 }));
 const makeOffscreen = Skia.Surface.MakeOffscreen as jest.Mock;
-const cacheApi = Skia as typeof Skia & {
-  __rnskvTrimRecorderCache?: jest.Mock;
-};
-const trimRecorderCache = cacheApi.__rnskvTrimRecorderCache!;
+const cacheApi = Skia as unknown as { purgeGpuResources?: jest.Mock };
+const trimRecorderCache = cacheApi.purgeGpuResources!;
 const createVideoEncoder = RNSkiaVideoModule.createVideoEncoder as jest.Mock;
 const createExtractor =
   RNSkiaVideoModule.createVideoCompositionFramesExtractorSync as jest.Mock;
@@ -218,7 +216,7 @@ beforeEach(() => {
   delete (globalThis as { __rnskwgpuExport?: unknown }).__rnskwgpuExport;
   delete (globalThis as { __rnskwgpuFrames?: unknown }).__rnskwgpuFrames;
   jest.clearAllMocks();
-  cacheApi.__rnskvTrimRecorderCache = trimRecorderCache;
+  cacheApi.purgeGpuResources = trimRecorderCache;
   trimRecorderCache.mockReset();
   mockSerializedRuntime = null;
   mockPoolDepth = 0;
@@ -460,6 +458,21 @@ describe("exportVideoComposition", () => {
       context.dispose.mock.invocationCallOrder[0]!,
     );
     expect(result.encoder.encodeFrame).not.toHaveBeenCalled();
+    expect(result.encoder.finishWriting).not.toHaveBeenCalled();
+    expectDisposed(result);
+  });
+  it("fails the export when the GPU lost the draws of a frame, and releases all resources", async () => {
+    const failure = new Error(
+      "flushAsync: the GPU could not run the recording",
+    );
+    makeOffscreen.mockImplementationOnce((width: number, height: number) => {
+      const surface = mockMakeSurface(width, height);
+      surface.flushAsync.mockImplementationOnce(() => Promise.reject(failure));
+      return surface;
+    });
+    const result = prepareExport();
+    await pumpAll();
+    await expect(result.promise).rejects.toBe(failure);
     expect(result.encoder.finishWriting).not.toHaveBeenCalled();
     expectDisposed(result);
   });
@@ -1304,11 +1317,11 @@ describe("dedicated export recorder cleanup", () => {
   });
 
   it("rejects an old native binary before allocating export resources", async () => {
-    cacheApi.__rnskvTrimRecorderCache = undefined;
+    cacheApi.purgeGpuResources = undefined;
     const result = prepareExport();
     await pumpAll();
     await expect(result.promise).rejects.toThrow(
-      "Skia export cache patch is missing",
+      "older than react-native-skia 3.13.0",
     );
     expect(reserveMemory).not.toHaveBeenCalled();
     expect(makeOffscreen).not.toHaveBeenCalled();

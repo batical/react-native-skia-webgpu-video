@@ -37,17 +37,11 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts
 
-      - name: Apply the reviewed Skia patch
-        run: node scripts/apply-skia-canvas-patch.mjs
-
       - name: Test the public API and ownership
         run: npm test -- --ci
 
       - name: Check TypeScript
         run: npm run typecheck
-
-      - name: Test the guarded patch installer
-        run: npm run test:package
 
       - name: Test the benchmark harness
         run: npm run benchmark:test

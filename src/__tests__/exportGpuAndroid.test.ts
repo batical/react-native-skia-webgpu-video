@@ -130,9 +130,13 @@ const mockSurface = (label: string) => {
   };
   return {
     canvas,
-    enableCheckedSubmissions: jest.fn(),
+    // Submits the draws; the promise tells whether the GPU ran them.
+    flushAsync: jest.fn(() => {
+      mockCalls.push(`${label}.submit`);
+      return Promise.resolve();
+    }),
     getCanvas: jest.fn(() => canvas),
-    // A checked flush waits for the GPU; otherwise the recording is submitted.
+    // flush(true) waits for the GPU.
     flush: jest.fn((sync?: boolean) =>
       mockCalls.push(`${label}.${sync ? "flush" : "submit"}`),
     ),
@@ -141,7 +145,7 @@ const mockSurface = (label: string) => {
 };
 jest.mock("react-native-skia", () => ({
   Skia: {
-    __rnskvTrimRecorderCache: jest.fn(),
+    purgeGpuResources: jest.fn(),
     Surface: {
       MakeOffscreen: jest.fn(() => mockSurface("offscreen")),
       MakeFromGPUTexture: jest.fn(() => mockSurface("target")),
@@ -178,7 +182,10 @@ const makeFromTexture = (
   Skia.Surface as unknown as { MakeFromGPUTexture: jest.Mock }
 ).MakeFromGPUTexture;
 
-const prepare = (decode: () => Record<string, unknown> = () => ({})) => {
+const prepare = (
+  decode: () => Record<string, unknown> = () => ({}),
+  afterDrawFrame?: () => void,
+) => {
   const encoder = {
     prepare: jest.fn(),
     acquireInputWindow: jest.fn(() => 900n),
@@ -206,6 +213,7 @@ const prepare = (decode: () => Record<string, unknown> = () => ({})) => {
     frameRate: 3,
     bitRate: 1_000_000,
     drawFrame: jest.fn(() => mockCalls.push("draw")),
+    afterDrawFrame,
   });
   void promise.catch(() => undefined);
   return { encoder, promise };
@@ -293,10 +301,43 @@ describe("Android GPU export", () => {
     // slot the next frame draws into.
     const slots = makeFromTexture.mock.results.map((result) => result.value);
     expect(slots.map((slot) => slot.flush.mock.calls)).toEqual([
-      [[true], [false], [true], [false]],
-      [[true], [false], [true]],
+      [[true], [true]],
+      [[true], [true]],
+    ]);
+    expect(slots.map((slot) => slot.flushAsync.mock.calls.length)).toEqual([
+      2, 1,
     ]);
     expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it("waits for the GPU before releasing each draw context", async () => {
+    const { promise } = prepare(undefined, () => mockCalls.push("release"));
+    await pumpAll();
+    await promise;
+
+    const frames = mockCalls.filter((call) =>
+      ["draw", "target.submit", "target.flush", "release"].includes(call),
+    );
+    expect(frames.slice(1)).toEqual(
+      Array(3)
+        .fill(["draw", "target.submit", "target.flush", "release"])
+        .flat(),
+    );
+  });
+
+  it("rejects a lost final draw before finishing the encoder", async () => {
+    const slot = mockSurface("target");
+    const error = new Error("GPU lost the last frame");
+    slot.flushAsync
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(error);
+    makeFromTexture.mockReturnValueOnce(slot);
+    const { encoder, promise } = prepare();
+    await pumpAll();
+    await expect(promise).rejects.toThrow(error.message);
+    expect(encoder.finishWriting).not.toHaveBeenCalled();
+    expect(encoder.dispose).toHaveBeenCalledTimes(1);
+    expect(slot.dispose).toHaveBeenCalledTimes(1);
   });
 
   it("falls back to CPU readback when the window texture is not RGBA", async () => {

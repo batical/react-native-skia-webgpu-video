@@ -306,7 +306,6 @@ node scripts/benchmark-inventory.mjs
 node scripts/test-jvm-host.mjs
 node scripts/test-native.mjs --asan
 node scripts/test-ios-parity-syntax.mjs
-node scripts/test-skia-patch-syntax.mjs
 swiftc -typecheck -module-cache-path /private/tmp/skia-benchmark-swift-cache scripts/benchmark-make-media.swift
 ```
 

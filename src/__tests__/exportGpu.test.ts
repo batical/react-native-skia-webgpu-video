@@ -58,7 +58,7 @@ const mockSurface = (label: string) => {
   };
   return {
     canvas,
-    enableCheckedSubmissions: jest.fn(),
+    flushAsync: jest.fn(() => Promise.resolve()),
     getCanvas: jest.fn(() => canvas),
     flush: jest.fn(() => mockCalls.push(`${label}.flush`)),
     dispose: jest.fn(() => mockCalls.push(`${label}.dispose`)),
@@ -66,7 +66,7 @@ const mockSurface = (label: string) => {
 };
 jest.mock("react-native-skia", () => ({
   Skia: {
-    __rnskvTrimRecorderCache: jest.fn(),
+    purgeGpuResources: jest.fn(),
     Surface: {
       MakeOffscreen: jest.fn(() => mockSurface("offscreen")),
       MakeFromGPUTexture: jest.fn(() => mockSurface("target")),

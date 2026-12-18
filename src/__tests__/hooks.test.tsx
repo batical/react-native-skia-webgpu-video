@@ -97,7 +97,7 @@ const mockMakeSnapshot = jest.fn(
 );
 
 const mockSurface = {
-  enableCheckedSubmissions: jest.fn(),
+  flushAsync: jest.fn(() => Promise.resolve()),
   getCanvas: jest.fn(() => mockCanvas),
   flush: jest.fn(),
   makeImageSnapshot: mockMakeSnapshot,
