@@ -64,7 +64,6 @@ try {
       'node_modules/react-native/ReactCommon/jsc/JSCRuntime.cpp'],
     [...mediaFlags, '-I', 'node_modules/react-native/ReactCommon/jsc', '-framework', 'JavaScriptCore']);
     run(process.execPath, ['scripts/test-ios-parity-syntax.mjs']);
-    run(process.execPath, ['scripts/test-skia-patch-syntax.mjs']);
   } else {
     console.log(JSON.stringify({ nativeMediaTests: 'skipped',
       reason: pureOnly ? '--pure-only requested' : 'CoreVideo/AVFoundation require macOS' }));

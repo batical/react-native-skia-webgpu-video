@@ -92,7 +92,7 @@ if (tagExists && releaseExists) {
   output('git', ['fetch', '--quiet', 'origin', 'main']);
   if (output('git', ['rev-parse', 'HEAD']) !== output('git', ['rev-parse', 'origin/main'])) throw new Error('main differs from origin/main: pull or push first.');
   // The host checks of CI, on the exact commit that gets tagged.
-  for (const script of ['test', 'typecheck', 'test:package', 'build', 'check-package']) run('npm', ['run', script]);
+  for (const script of ['test', 'typecheck', 'build', 'check-package']) run('npm', ['run', script]);
   run('npm', ['pack', '--pack-destination', work]);
 }
 
@@ -101,7 +101,6 @@ if (archives.length !== 1) throw new Error(`Expected one archive in ${work}, fou
 const archive = path.join(work, archives[0]);
 const packed = JSON.parse(output('tar', ['-xzOf', archive, 'package/package.json']));
 if (packed.name !== name || packed.version !== version) throw new Error(`The archive holds ${packed.name}@${packed.version}, not ${name}@${version}`);
-if (!packed.bin?.['skia-video-patch-canvas']) throw new Error('The archive has lost the skia-video-patch-canvas command.');
 
 // npm silently rewrites or drops package.json fields it rejects (a `bin` path
 // starting with ./ disappears, for instance): any such warning stops here.

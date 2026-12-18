@@ -26,7 +26,9 @@ export type VideoGpuTextureOptions = {
   format?: VideoGpuTextureFormat;
   usage?: GPUTextureUsageFlags;
   /** Images sample the texture; surfaces let Skia draw into it. Both are
-   * restricted to the color formats supported by Skia's native interop. */
+   * restricted to the color formats supported by Skia's native interop.
+   * Since Skia 3.13.0 each surface submits its own draws: call
+   * `surface.flush()` before another surface draws this texture. */
   skia?: "image" | "surface" | "none";
   label?: string;
 };

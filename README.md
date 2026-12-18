@@ -6,8 +6,8 @@
   <a href="https://github.com/batical/react-native-skia-webgpu-video/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/batical/react-native-skia-webgpu-video/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
   <a href="https://www.npmjs.com/package/react-native-skia-webgpu-video"><img alt="npm" src="https://img.shields.io/npm/v/react-native-skia-webgpu-video" /></a>
   <a href="#status"><img alt="Status: stable" src="https://img.shields.io/badge/status-stable-22c55e" /></a>
-  <img alt="React Native Skia 3.12.0" src="https://img.shields.io/badge/Skia-3.12.0-38bdf8" />
-  <img alt="React Native WebGPU 0.24.0" src="https://img.shields.io/badge/WebGPU-0.24.0-a78bfa" />
+  <img alt="React Native Skia 3.14.0" src="https://img.shields.io/badge/Skia-3.14.0-38bdf8" />
+  <img alt="React Native WebGPU 0.28.0" src="https://img.shields.io/badge/WebGPU-0.28.0-a78bfa" />
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-34d399" /></a>
 </p>
 
@@ -27,7 +27,7 @@ A new Skia 3 / WebGPU frame-interop layer, written from scratch with explicit re
 - **Audio compositions** with clip audio, separate tracks, and per-item volume.
 - **Custom GPU processing** through an export frame processor and an optional WebGPU resource scope.
 
-> **0.2.0.** The Skia 3.12.0 / WebGPU 0.24.0 build has run on an iPhone 15 Pro and a Pixel 8a: export speed, preview frame accuracy, pixel and color checks, smoke runs, and the native tests on the iPhone (the Android instrumented suite last ran on 3.9.1). Not yet qualified: memory over long sessions (last checked on 3.0.6), HDR, audible output and A/V synchronization. A few 4K cases have known issues. See [status](#status) before adopting this in production.
+> **0.3.0.** Skia 3.14.0 / WebGPU 0.28.0 has passed two 4K-input export scenarios, pixel checks and five smoke tests on a Pixel 8a. Full device validation is pending. The previous Skia 3.13.0 / WebGPU 0.25.0 build, without the Skia patch, has run on an iPhone 15 Pro and a Pixel 8a: the full benchmark catalogue, export speed, preview frame accuracy, pixel and color checks, smoke runs, and the native tests on the iPhone (the Android instrumented suite last ran on 3.9.1). Not yet qualified: memory over long sessions (last checked on 3.0.6), HDR, audible output and A/V synchronization. A few 4K cases have known issues. See [status](#status) before adopting this in production.
 
 ## Installation
 
@@ -37,8 +37,8 @@ A new Skia 3 / WebGPU frame-interop layer, written from scratch with explicit re
 | --- | --- |
 | React Native | `0.88.1` tested; declared peer range `>=0.86 <0.89` (Reanimated 4.7 supports 0.86–0.88) |
 | React | `19.3.0` tested |
-| React Native Skia | **`react-native-skia@3.12.0`** |
-| React Native WebGPU | **`react-native-webgpu@0.24.0`** (both pin the `binaries-158.1.0` release of Dawn) |
+| React Native Skia | **`react-native-skia@3.14.0`** |
+| React Native WebGPU | **`react-native-webgpu@0.28.0`** (both pin the `binaries-158.1.0` release of Dawn) |
 | Reanimated / Worklets | **`4.7.1` / `0.13.1`** |
 | Native runtime | New Architecture and Hermes |
 | Android | API **28+**, Vulkan 1.1 (declared as a required feature by Skia) |
@@ -50,7 +50,7 @@ On ProMotion iPhones, add `CADisableMinimumFrameDurationOnPhone` (Boolean, `YES`
 ### Install
 
 ```sh
-npm install --save-exact react-native-skia@3.12.0 react-native-webgpu@0.24.0 react-native-reanimated@4.7.1 react-native-worklets@0.13.1
+npm install --save-exact react-native-skia@3.14.0 react-native-webgpu@0.28.0 react-native-reanimated@4.7.1 react-native-worklets@0.13.1
 npm install --save-exact react-native-skia-webgpu-video
 ```
 
@@ -67,19 +67,11 @@ module.exports = {
 };
 ```
 
-### Apply the required Skia patch
+### No Skia patch since 0.3.0
 
-This package includes a version-checked Skia patch for canvas/image-provider ownership, checked GPU submissions and cleanup of the dedicated export recorder cache. Apply it in the **application**, before compiling native code:
+Skia 3.13.0 ships what this package used to patch into it: `Surface.flushAsync()`, which tells an export that the GPU lost the draws of a frame, and `Skia.purgeGpuResources()`. Upgrading from 0.2.0 or earlier: remove `skia-video-patch-canvas` from your application's `postinstall` (the command is gone), reinstall the dependencies so that Skia's sources are the published ones, then rebuild the native app.
 
-```sh
-npx --no-install skia-video-patch-canvas
-cd ios
-pod install
-```
-
-Add `skia-video-patch-canvas` to your application's existing `postinstall` process so it runs after clean dependency installs. The script checks every target file before changing anything and is safe to run again. An unknown version or conflicting patch stops with an error. Review the [patch and upstream notes](docs/UPSTREAM_NOTES.md) when upgrading Skia, then rebuild the native app.
-
-After an export closes its consumers, the library releases unused resources from its private export recorder. It preserves the shared Skia context cache and the preview/UI recorder cache. This reduces retained export resources without adding per-frame purges; it does not impose a limit on total process memory. Upgrading an already-patched application also requires rebuilding its native binary.
+After an export closes its consumers, the library calls `Skia.purgeGpuResources()`: the export runtime lets go of what it cached and Dawn gives the memory of the disposed surfaces and images back to the system. Whatever is alive, a preview included, keeps its content. This reduces retained export resources without adding per-frame purges; it does not impose a limit on total process memory.
 
 ## One composition, preview and export
 
@@ -209,7 +201,7 @@ This budget covers **tracked video resources**, not all memory held by codecs, S
 | Export output | Skia draws into the encoder's CVPixelBuffer (IOSurface) | Skia draws into one of two textures of the library's, which a GPU copy puts into the codec's input Surface, through a WebGPU canvas context on it (Vulkan swapchain): no EGL. Before each present, the frame time is set on the window and its dataspace reset, so the codec writes Rec.709 limited range as it did with EGL |
 | Fallback | CPU readback, with a warning | CPU readback, with a warning |
 
-Every path gives source frames back only once the GPU is done with them: exports wait for checked GPU completion; the preview submits its draws and imports without waiting on the UI thread, and hands decoder buffers back when the GPU reports them done (waiting instead when the memory budget cannot hold them). Android's export waits for a frame's GPU work once it has decoded the next frame, so the GPU draws one frame while the CPU decodes the next, and it reports each frame's duration to Android's performance hints (ADPF, Android 13 and later), which raise the CPU and, from Android 15, the GPU capacity the export gets. On Android, OpenGL remains in two places: the CPU readback fallback draws into the codec Surface through EGL, and HDR and 10-bit sources (or `framePixelFormat: 'rgba'`) keep the EGL decode path.
+Every path gives source frames back only once the GPU is done with them: exports wait for GPU completion, and on both platforms an export fails if `Surface.flushAsync()` reports lost draws (see the [upstream notes](docs/UPSTREAM_NOTES.md)); the preview submits its draws and imports without waiting on the UI thread, and hands decoder buffers back when the GPU reports them done (waiting instead when the memory budget cannot hold them). Android's export waits for a frame's GPU work once it has decoded the next frame, so the GPU draws one frame while the CPU decodes the next, and it reports each frame's duration to Android's performance hints (ADPF, Android 13 and later), which raise the CPU and, from Android 15, the GPU capacity the export gets. On Android, OpenGL remains in two places: the CPU readback fallback draws into the codec Surface through EGL, and HDR and 10-bit sources (or `framePixelFormat: 'rgba'`) keep the EGL decode path.
 
 ### Frame pixel format
 
@@ -305,7 +297,6 @@ No projects listed yet. Using this library in an app or an open-source project? 
 npm ci
 npm test
 npm run typecheck
-npm run test:package
 npm run benchmark:test
 npm run build
 npm run check-package

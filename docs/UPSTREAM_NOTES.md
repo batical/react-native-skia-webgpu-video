@@ -1,5 +1,34 @@
 # Points amont à revoir lors d'une mise à jour Skia
 
+**18 décembre 2026 — Skia 3.14.0 et WebGPU 0.28.0** utilisent le même manifeste `binaries-158.1.0`. Dans Skia, `cpp/rnskia/RNDawnContext.h` interroge désormais les futures avec `WaitAny(..., 0)`. La boucle de `cpp/rnwgpu/DawnEventPump.h` évite de bloquer les soumissions Vulkan pendant l’attente.
+
+L’export Android utilise de nouveau `flushAsync()` pour détecter les dessins perdus, tout en différant l’attente GPU pendant le décodage de la frame suivante quand les ressources le permettent.
+
+Comparaison sur Pixel 8a, Android 17, APK Release arm64, sources 4K et sortie 1080 × 1080. Temps d’encodage (`encodeMs`) en millisecondes, deux exports par variante.
+
+| Scénario | `flush()` | `flushAsync()` | Écart moyen |
+| --- | ---: | ---: | ---: |
+| `4k-x8-lazy` | 7455, 7284 | 7287, 7345 | −0,7 % |
+| `4k-x3-simultaneous` | 3470, 3608 | 3530, 3564 | +0,2 % |
+
+Une répétition avec `flush()` a dépassé le délai d’aperçu avant l’export à trois clips. La mesure de 3608 ms vient de sa relance. Les huit exports ont produit les 360 ou 150 frames attendues. Le profil `interop` a confirmé la concordance des pixels entre GPU et readback avec `flushAsync()`. Sur cet appareil, les écarts sont inférieurs à la dispersion des mesures. La sortie 4K reste à tester.
+
+**Mise à jour du 25 novembre 2026 (suite) :** **`react-native-skia@3.13.0`** et **`react-native-webgpu@0.25.0`**, mêmes binaires `binaries-158.1.0`. **Le patch local disparaît.**
+- **Ce que l'amont apporte :** `Surface.flushAsync()` ([#4532](https://github.com/wcandillon/react-native-skia/pull/4532)), une promesse rejetée quand Graphite ou le GPU perd les draws ; les échecs de `flush()` sont loggés mais ne lèvent pas ([#4531](https://github.com/wcandillon/react-native-skia/pull/4531)) ; `Skia.purgeGpuResources()` et un recorder par surface offscreen ([#4520](https://github.com/wcandillon/react-native-skia/pull/4520)). [#4276](https://github.com/wcandillon/react-native-skia/pull/4276) est fermée au profit de ces trois PR.
+- **Portage :**
+  - `enableCheckedSubmissions()` n'existe plus. [getVideoCanvas](../src/canvas.ts) vérifie seulement que le binaire natif expose `flushAsync` (3.13.0 ou plus).
+  - `__rnskvTrimRecorderCache` devient `Skia.purgeGpuResources()` en fin d'export ([exportCache.ts](../src/exportCache.ts)).
+  - Export iOS et chemin readback : chaque frame est soumise par `flushAsync()`, suivie du `flush(true)` qui attend le GPU. La promesse n'est pas attendue par frame : un rejet est noté, levé à la frame suivante, et attendu une fois avant `finishWriting`.
+  - Export Android par la fenêtre de l'encodeur : `flush()` simple, comme avant. Un draw perdu n'y fait plus échouer l'export, Skia le logge seulement.
+  - Les `flush(true)` de drain (imports, nettoyage, aperçu) restent : ils attendent toujours tout le travail soumis sur le contexte partagé, mais ne lèvent plus si Graphite refuse le recording.
+  - Les scripts du patch, la commande `skia-video-patch-canvas` et leurs tests sont supprimés ; les anciens fichiers de `patches/` restent comme historique.
+- **`flushAsync()` coûte cher sur Android (Vulkan) :** le thread de readback de Skia attend par `Instance::WaitAny(..., UINT64_MAX)`. Dans Dawn, `ExecutionQueueBase::WaitForQueueSerial` garde le verrou du device pendant toute l'attente, sauf si le backend active `WaitIsThreadSafe`, ce que seul Metal fait. Tous les autres appels Dawn (present, copies, soumissions) attendent donc la fin du travail GPU. Mesures Pixel 8a, 2 répétitions : `4k-x8-lazy` 7004–7201 ms avec `flush()`, 8465–8560 ms avec `flushAsync()`, 7101–7225 ms avec `flushAsync()` et un thread de readback qui scrute (`WaitAny(..., 0)` toutes les 500 µs) ; `4k-x3-simultaneous` 3480–3487, 4794–4829, 3499–3594 ms. Sur iPhone 15 Pro, aucun écart. À remonter en amont ; une fois corrigé, Android peut reprendre `flushAsync()`.
+- **Changement de comportement amont :** dessiner dans `b` l'image d'une surface `a` demande `a.flush()` avant. L'aperçu le fait déjà ; c'est noté sur `VideoGpuTextureOptions.skia`.
+- **Vérifié sur l'hôte :** Jest 251/251, typecheck, tests natifs avec sanitizers, harnais de benchmark 122/122, build, publint.
+- **Pixel 8a (Release) :** contrôle `interop` passé. Smoke 5/5. Profil full 59/67 : 4 extensions non installées, 3 échecs déjà présents en 3.7.1 (`seek-while-playing`, `missing-file`, `long-montage-120-clips`), et `4k-x8-eager` (lecture) qui passe 3 fois sur 3 relancé seul. Exports égaux à la 3.12.0 (`4k-x8-lazy` 7039 contre 7057 ms, `4k-x3-simultaneous` 3561 contre 3509, `native-hevc-1080p-rot270` 2036 contre 2097). Sync 32/58 (34/58 en 3.12.0) ; ses exports sont égaux à ceux de l'APK 3.12.0 relancé le même jour (−6 % à +5 %, `export-hevc-60-to-60` +13 % sur ce run puis 1992–2100 ms contre 2029 sur trois autres). Un export (`export-cut-yuv`) a rendu une frame en retard d'une image sur 180, une fois sur quatre séries de 16 exports ; non reproduit, non expliqué, jamais vu avant.
+- **iPhone 15 Pro (Release) :** tests natifs 58 exécutés, 2 ignorés, 0 échec. Smoke 5/5. Profil full 63/67, les 4 autres étant les extensions non installées ; temps égaux à la 3.12.0 (`long-montage-120-clips` 7610 contre 7613 ms, `montage-all-crossfade-lazy` 2212 contre 2247, `shorts-x20-lazy` 1388 contre 1395, `native-hevc-1080p-rot270` 736 contre 738). Sync 43/58 (41/58 en 3.12.0), exports 16/16.
+- **Non fait :** suite instrumentée Android ; mémoire après export avec `purgeGpuResources()` (non mesurée, ni comparée à l'ancien trim).
+
 **Mise à jour du 25 novembre 2026 :** **`react-native-skia@3.12.0`** et **`react-native-webgpu@0.24.0`** ; les deux paquets montent ensemble.
 - **Binaires :** le paquet npm `react-native-webgpu-dawn` disparaît. Chaque paquet télécharge ses binaires depuis sa release GitHub au moment du build ([#4484](https://github.com/wcandillon/react-native-skia/pull/4484), [#4521](https://github.com/wcandillon/react-native-skia/pull/4521), [WebGPU #628](https://github.com/wcandillon/react-native-webgpu/pull/628), [WebGPU #640](https://github.com/wcandillon/react-native-webgpu/pull/640)), vérifie leur SHA-256 et les met en cache. Les deux `binaries.json` épinglent `binaries-158.1.0` : même commit Dawn que la 158.0.0, Skia `m158a`. Le premier build demande donc le réseau, et Xcode demande « User Script Sandboxing » à No sur la cible de l'application.
 - **Patch :** `JsiSkSurface.h` et `JsiSkApi.h` sont identiques octet pour octet à ceux de la 3.10.0. `RNDawnContext.h` gagne `onSubmittedWorkDone` et `isDone` ([#4478](https://github.com/wcandillon/react-native-skia/pull/4478)), après notre édition : le diff du patch est identique à celui de la 3.10.0, seules les empreintes de ce fichier changent.
@@ -140,6 +169,8 @@ Cette architecture pourrait éviter la lecture CPU de la **sortie composée**. E
 **Décision proposée : essayer les APIs existantes avant un nouveau patch Skia.** Le travail principal appartient à l'interface entre notre pool vidéo, l'accès partagé et l'encodeur. Si une capacité manque réellement, isoler un reproducer et proposer le plus petit changement amont ; ne pas maintenir un fork général de Graphite ou Dawn. Les critères de passage seront les pixels/couleurs/timestamps, les annulations et changements de taille, puis les mêmes sessions longues sur appareils avec mesure de mémoire et durée. Le petit patch de durée de vie décrit ci-dessous reste indépendant de ce prototype.
 
 ## Patch distinct : durée de vie et soumissions vérifiées
+
+**Depuis 3.13.0, ce patch n'existe plus** (voir la mise à jour du 25 novembre 2026, suite). La suite est l'historique ; les scripts cités plus bas ont été supprimés.
 
 **Depuis 3.7.4**, seules les soumissions vérifiées et la réduction du cache du runtime d'export restent dans le patch : la durée de vie du canvas et la factory d'`ImageProvider` sont corrigées en amont (voir la mise à jour du 23 octobre). La suite décrit l'historique du patch.
 
