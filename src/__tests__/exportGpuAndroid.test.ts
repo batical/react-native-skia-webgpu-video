@@ -145,7 +145,7 @@ const mockSurface = (label: string) => {
 };
 jest.mock("react-native-skia", () => ({
   Skia: {
-    purgeGpuResources: jest.fn(),
+    purgeGPUResources: jest.fn(),
     Surface: {
       MakeOffscreen: jest.fn(() => mockSurface("offscreen")),
       MakeFromGPUTexture: jest.fn(() => mockSurface("target")),

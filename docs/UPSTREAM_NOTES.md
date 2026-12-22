@@ -1,5 +1,7 @@
 # Points amont à revoir lors d'une mise à jour Skia
 
+**0.3.1 — [Skia 3.15.0](https://github.com/wcandillon/react-native-skia/releases/tag/v3.15.0) et WebGPU 0.30.0** conservent le manifeste `binaries-158.1.0`. La purge du cache en fin d’export appelle désormais `Skia.purgeGPUResources()`. Le nom précédent, `purgeGpuResources()`, a disparu des types et de l’API native. Il faut reconstruire l’application. Les sources de `JsiSkSurface.h`, `RNSkSurfaceRecorder.h` et `DawnEventPump.h` sont identiques à celles de Skia 3.14.0. Les mesures ci-dessous concernent la version précédente.
+
 **18 décembre 2026 — Skia 3.14.0 et WebGPU 0.28.0** utilisent le même manifeste `binaries-158.1.0`. Dans Skia, `cpp/rnskia/RNDawnContext.h` interroge désormais les futures avec `WaitAny(..., 0)`. La boucle de `cpp/rnwgpu/DawnEventPump.h` évite de bloquer les soumissions Vulkan pendant l’attente.
 
 L’export Android utilise de nouveau `flushAsync()` pour détecter les dessins perdus, tout en différant l’attente GPU pendant le décodage de la frame suivante quand les ressources le permettent.

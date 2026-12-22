@@ -84,7 +84,7 @@ const mockMakeSurface = (_width: number, _height: number) => {
 };
 jest.mock("react-native-skia", () => ({
   Skia: {
-    purgeGpuResources: jest.fn(),
+    purgeGPUResources: jest.fn(),
     Surface: {
       MakeOffscreen: jest.fn((width: number, height: number) =>
         mockMakeSurface(width, height),
@@ -109,8 +109,8 @@ jest.mock("../RNSkiaVideoModule", () => ({
   },
 }));
 const makeOffscreen = Skia.Surface.MakeOffscreen as jest.Mock;
-const cacheApi = Skia as unknown as { purgeGpuResources?: jest.Mock };
-const trimRecorderCache = cacheApi.purgeGpuResources!;
+const cacheApi = Skia as unknown as { purgeGPUResources?: jest.Mock };
+const trimRecorderCache = cacheApi.purgeGPUResources!;
 const createVideoEncoder = RNSkiaVideoModule.createVideoEncoder as jest.Mock;
 const createExtractor =
   RNSkiaVideoModule.createVideoCompositionFramesExtractorSync as jest.Mock;
@@ -216,7 +216,7 @@ beforeEach(() => {
   delete (globalThis as { __rnskwgpuExport?: unknown }).__rnskwgpuExport;
   delete (globalThis as { __rnskwgpuFrames?: unknown }).__rnskwgpuFrames;
   jest.clearAllMocks();
-  cacheApi.purgeGpuResources = trimRecorderCache;
+  cacheApi.purgeGPUResources = trimRecorderCache;
   trimRecorderCache.mockReset();
   mockSerializedRuntime = null;
   mockPoolDepth = 0;
@@ -1317,11 +1317,11 @@ describe("dedicated export recorder cleanup", () => {
   });
 
   it("rejects an old native binary before allocating export resources", async () => {
-    cacheApi.purgeGpuResources = undefined;
+    cacheApi.purgeGPUResources = undefined;
     const result = prepareExport();
     await pumpAll();
     await expect(result.promise).rejects.toThrow(
-      "older than react-native-skia 3.13.0",
+      "older than react-native-skia 3.15.0",
     );
     expect(reserveMemory).not.toHaveBeenCalled();
     expect(makeOffscreen).not.toHaveBeenCalled();
