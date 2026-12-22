@@ -1,6 +1,6 @@
 {
   "name": "react-native-skia-webgpu-video",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Bounded video composition, playback and export for React Native Skia 3 / Graphite",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
@@ -95,8 +95,8 @@
     "react-native": "0.88.1",
     "react-native-builder-bob": "^0.43.0",
     "react-native-reanimated": "4.7.1",
-    "react-native-skia": "3.14.0",
-    "react-native-webgpu": "0.28.0",
+    "react-native-skia": "3.15.0",
+    "react-native-webgpu": "0.30.0",
     "react-native-worklets": "0.13.1",
     "react-test-renderer": "19.3.0",
     "typescript": "^6.0.3"
@@ -105,8 +105,8 @@
     "react": ">=19",
     "react-native": ">=0.86 <0.89",
     "react-native-reanimated": "4.7.1",
-    "react-native-skia": "3.14.0",
-    "react-native-webgpu": "0.28.0",
+    "react-native-skia": "3.15.0",
+    "react-native-webgpu": "0.30.0",
     "react-native-worklets": "0.13.1"
   },
   "jest": {

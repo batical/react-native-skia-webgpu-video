@@ -6,8 +6,8 @@
   <a href="https://github.com/batical/react-native-skia-webgpu-video/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/batical/react-native-skia-webgpu-video/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
   <a href="https://www.npmjs.com/package/react-native-skia-webgpu-video"><img alt="npm" src="https://img.shields.io/npm/v/react-native-skia-webgpu-video" /></a>
   <a href="#status"><img alt="Status: stable" src="https://img.shields.io/badge/status-stable-22c55e" /></a>
-  <img alt="React Native Skia 3.14.0" src="https://img.shields.io/badge/Skia-3.14.0-38bdf8" />
-  <img alt="React Native WebGPU 0.28.0" src="https://img.shields.io/badge/WebGPU-0.28.0-a78bfa" />
+  <img alt="React Native Skia 3.15.0" src="https://img.shields.io/badge/Skia-3.15.0-38bdf8" />
+  <img alt="React Native WebGPU 0.30.0" src="https://img.shields.io/badge/WebGPU-0.30.0-a78bfa" />
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-34d399" /></a>
 </p>
 
@@ -27,9 +27,25 @@ A new Skia 3 / WebGPU frame-interop layer, written from scratch with explicit re
 - **Audio compositions** with clip audio, separate tracks, and per-item volume.
 - **Custom GPU processing** through an export frame processor and an optional WebGPU resource scope.
 
-> **0.3.0.** Skia 3.14.0 / WebGPU 0.28.0 has passed two 4K-input export scenarios, pixel checks and five smoke tests on a Pixel 8a. Full device validation is pending. The previous Skia 3.13.0 / WebGPU 0.25.0 build, without the Skia patch, has run on an iPhone 15 Pro and a Pixel 8a: the full benchmark catalogue, export speed, preview frame accuracy, pixel and color checks, smoke runs, and the native tests on the iPhone (the Android instrumented suite last ran on 3.9.1). Not yet qualified: memory over long sessions (last checked on 3.0.6), HDR, audible output and A/V synchronization. A few 4K cases have known issues. See [status](#status) before adopting this in production.
+> **0.3.1** targets Skia 3.15.0 and WebGPU 0.30.0. Device validation is pending. The Pixel 8a results for 4K sources, pixel checks and smoke tests apply to 0.3.0. See [status](#status) for known limitations.
 
 ## Installation
+
+### Choose a version by Skia release
+
+Find your exact `react-native-skia` version in the first column. Install the matching video package and peers from the same row. The table lists the newest compatible release for each Skia version, including older betas.
+
+| Skia | react-native-skia-webgpu-video | WebGPU | Reanimated | Worklets | Skia patch |
+| --- | --- | --- | --- | --- | --- |
+| **3.15.0** | **`0.3.1`** | `0.30.0` | `4.7.1` | `0.13.1` | No |
+| 3.14.0 | `0.3.0` | `0.28.0` | `4.7.1` | `0.13.1` | No |
+| 3.12.0 | `0.2.0` | `0.24.0` | `4.7.1` | `0.13.1` | Yes |
+| 3.10.0 | `0.1.0` | `0.21.3` | `4.5.3` | `0.11.3` | Yes |
+| 3.7.4 | `0.1.0-beta.4` | `0.19.0` | `4.5.3` | `0.11.3` | Yes |
+| 3.7.1 | `0.1.0-beta.3` | `0.17.0` | `4.5.3` | `0.11.3` | Yes |
+| 3.7.0 | `0.1.0-beta.1` | `0.17.0` | `4.5.3` | `0.11.3` | Yes |
+
+No release targets Skia 3.13.0. If your version is missing, choose a listed combination. For rows marked **Yes**, follow the patch instructions in that version's README. When upgrading to 0.3.x, remove `skia-video-patch-canvas` from `postinstall` **before** installing dependencies.
 
 ### Requirements
 
@@ -37,8 +53,8 @@ A new Skia 3 / WebGPU frame-interop layer, written from scratch with explicit re
 | --- | --- |
 | React Native | `0.88.1` tested; declared peer range `>=0.86 <0.89` (Reanimated 4.7 supports 0.86–0.88) |
 | React | `19.3.0` tested |
-| React Native Skia | **`react-native-skia@3.14.0`** |
-| React Native WebGPU | **`react-native-webgpu@0.28.0`** (both pin the `binaries-158.1.0` release of Dawn) |
+| React Native Skia | **`react-native-skia@3.15.0`** |
+| React Native WebGPU | **`react-native-webgpu@0.30.0`** (both pin the `binaries-158.1.0` release of Dawn) |
 | Reanimated / Worklets | **`4.7.1` / `0.13.1`** |
 | Native runtime | New Architecture and Hermes |
 | Android | API **28+**, Vulkan 1.1 (declared as a required feature by Skia) |
@@ -50,8 +66,7 @@ On ProMotion iPhones, add `CADisableMinimumFrameDurationOnPhone` (Boolean, `YES`
 ### Install
 
 ```sh
-npm install --save-exact react-native-skia@3.14.0 react-native-webgpu@0.28.0 react-native-reanimated@4.7.1 react-native-worklets@0.13.1
-npm install --save-exact react-native-skia-webgpu-video
+npm install --save-exact react-native-skia-webgpu-video@0.3.1 react-native-skia@3.15.0 react-native-webgpu@0.30.0 react-native-reanimated@4.7.1 react-native-worklets@0.13.1
 ```
 
 Each version requires exact Skia and WebGPU versions (its peer dependencies). The [GitHub releases](https://github.com/batical/react-native-skia-webgpu-video/releases) attach the same package archive, installable by URL. To build it from source instead, run `npm ci`, `npm run build` and `npm pack` in a clone, then `npm install` the resulting `.tgz`.
@@ -69,9 +84,9 @@ module.exports = {
 
 ### No Skia patch since 0.3.0
 
-Skia 3.13.0 ships what this package used to patch into it: `Surface.flushAsync()`, which tells an export that the GPU lost the draws of a frame, and `Skia.purgeGpuResources()`. Upgrading from 0.2.0 or earlier: remove `skia-video-patch-canvas` from your application's `postinstall` (the command is gone), reinstall the dependencies so that Skia's sources are the published ones, then rebuild the native app.
+Skia now provides checked GPU submission through `Surface.flushAsync()` and GPU cache cleanup. Skia 3.15.0 renamed `purgeGpuResources()` to `purgeGPUResources()`, so use video 0.3.1 with Skia 3.15.0. Reinstall dependencies from clean sources and rebuild the native app after changing versions.
 
-After an export closes its consumers, the library calls `Skia.purgeGpuResources()`: the export runtime lets go of what it cached and Dawn gives the memory of the disposed surfaces and images back to the system. Whatever is alive, a preview included, keeps its content. This reduces retained export resources without adding per-frame purges; it does not impose a limit on total process memory.
+After an export closes its consumers, the library calls `Skia.purgeGPUResources()`: the export runtime lets go of what it cached and Dawn gives the memory of the disposed surfaces and images back to the system. Whatever is alive, a preview included, keeps its content. This reduces retained export resources without adding per-frame purges; it does not impose a limit on total process memory.
 
 ## One composition, preview and export
 

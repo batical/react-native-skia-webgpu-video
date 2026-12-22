@@ -1,11 +1,11 @@
 import { Skia } from "react-native-skia";
 
-/** `Skia.purgeGpuResources()` came with Skia 3.13.0. */
+/** `Skia.purgeGPUResources()` came with Skia 3.15.0. */
 export const assertExportRecorderCacheSupport = () => {
   "worklet";
-  if (typeof Skia.purgeGpuResources !== "function") {
+  if (typeof Skia.purgeGPUResources !== "function") {
     throw new Error(
-      "The native Skia binary is older than react-native-skia 3.13.0. Rebuild the native app.",
+      "The native Skia binary is older than react-native-skia 3.15.0. Rebuild the native app.",
     );
   }
 };
@@ -16,5 +16,5 @@ export const assertExportRecorderCacheSupport = () => {
 export const trimExportRecorderCache = () => {
   "worklet";
   assertExportRecorderCacheSupport();
-  Skia.purgeGpuResources();
+  Skia.purgeGPUResources();
 };
