@@ -6,7 +6,7 @@
   <a href="https://github.com/batical/react-native-skia-webgpu-video/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/batical/react-native-skia-webgpu-video/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
   <a href="https://www.npmjs.com/package/react-native-skia-webgpu-video"><img alt="npm" src="https://img.shields.io/npm/v/react-native-skia-webgpu-video" /></a>
   <a href="#status"><img alt="Status: stable" src="https://img.shields.io/badge/status-stable-22c55e" /></a>
-  <img alt="React Native Skia 3.15.0" src="https://img.shields.io/badge/Skia-3.15.0-38bdf8" />
+  <img alt="React Native Skia 3.15.1" src="https://img.shields.io/badge/Skia-3.15.1-38bdf8" />
   <img alt="React Native WebGPU 0.30.0" src="https://img.shields.io/badge/WebGPU-0.30.0-a78bfa" />
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-34d399" /></a>
 </p>
@@ -27,7 +27,7 @@ A new Skia 3 / WebGPU frame-interop layer, written from scratch with explicit re
 - **Audio compositions** with clip audio, separate tracks, and per-item volume.
 - **Custom GPU processing** through an export frame processor and an optional WebGPU resource scope.
 
-> **0.3.1** targets Skia 3.15.0 and WebGPU 0.30.0. Device validation is pending. The Pixel 8a results for 4K sources, pixel checks and smoke tests apply to 0.3.0. See [status](#status) for known limitations.
+> **0.3.2** targets Skia 3.15.1 and WebGPU 0.30.0. On a Pixel 8a, the preview with 500 overlays drew 59.0 distinct video frames/s from a 4K60 source at 60 Hz, up from 58.2. Some cadence and playback checks failed. See the [Pixel 8a comparison](https://github.com/batical/react-native-skia-webgpu-video/blob/v0.3.2/migration/skia-3.15.1/verification.md) and [known limitations](#status). iOS device testing is pending.
 
 ## Installation
 
@@ -37,7 +37,8 @@ Find your exact `react-native-skia` version in the first column. Install the mat
 
 | Skia | react-native-skia-webgpu-video | WebGPU | Reanimated | Worklets | Skia patch |
 | --- | --- | --- | --- | --- | --- |
-| **3.15.0** | **`0.3.1`** | `0.30.0` | `4.7.1` | `0.13.1` | No |
+| **3.15.1** | **`0.3.2`** | `0.30.0` | `4.7.1` | `0.13.1` | No |
+| 3.15.0 | `0.3.1` | `0.30.0` | `4.7.1` | `0.13.1` | No |
 | 3.14.0 | `0.3.0` | `0.28.0` | `4.7.1` | `0.13.1` | No |
 | 3.12.0 | `0.2.0` | `0.24.0` | `4.7.1` | `0.13.1` | Yes |
 | 3.10.0 | `0.1.0` | `0.21.3` | `4.5.3` | `0.11.3` | Yes |
@@ -53,7 +54,7 @@ No release targets Skia 3.13.0. If your version is missing, choose a listed comb
 | --- | --- |
 | React Native | `0.88.1` tested; declared peer range `>=0.86 <0.89` (Reanimated 4.7 supports 0.86–0.88) |
 | React | `19.3.0` tested |
-| React Native Skia | **`react-native-skia@3.15.0`** |
+| React Native Skia | **`react-native-skia@3.15.1`** |
 | React Native WebGPU | **`react-native-webgpu@0.30.0`** (both pin the `binaries-158.1.0` release of Dawn) |
 | Reanimated / Worklets | **`4.7.1` / `0.13.1`** |
 | Native runtime | New Architecture and Hermes |
@@ -66,7 +67,7 @@ On ProMotion iPhones, add `CADisableMinimumFrameDurationOnPhone` (Boolean, `YES`
 ### Install
 
 ```sh
-npm install --save-exact react-native-skia-webgpu-video@0.3.1 react-native-skia@3.15.0 react-native-webgpu@0.30.0 react-native-reanimated@4.7.1 react-native-worklets@0.13.1
+npm install --save-exact react-native-skia-webgpu-video@0.3.2 react-native-skia@3.15.1 react-native-webgpu@0.30.0 react-native-reanimated@4.7.1 react-native-worklets@0.13.1
 ```
 
 Each version requires exact Skia and WebGPU versions (its peer dependencies). The [GitHub releases](https://github.com/batical/react-native-skia-webgpu-video/releases) attach the same package archive, installable by URL. To build it from source instead, run `npm ci`, `npm run build` and `npm pack` in a clone, then `npm install` the resulting `.tgz`.
@@ -84,7 +85,7 @@ module.exports = {
 
 ### No Skia patch since 0.3.0
 
-Skia now provides checked GPU submission through `Surface.flushAsync()` and GPU cache cleanup. Skia 3.15.0 renamed `purgeGpuResources()` to `purgeGPUResources()`, so use video 0.3.1 with Skia 3.15.0. Reinstall dependencies from clean sources and rebuild the native app after changing versions.
+Skia now provides checked GPU submission through `Surface.flushAsync()` and GPU cache cleanup. Skia 3.15.0 renamed `purgeGpuResources()` to `purgeGPUResources()`, so choose the exact video version for your Skia patch release from the table above. Reinstall dependencies from clean sources and rebuild the native app after changing versions.
 
 After an export closes its consumers, the library calls `Skia.purgeGPUResources()`: the export runtime lets go of what it cached and Dawn gives the memory of the disposed surfaces and images back to the system. Whatever is alive, a preview included, keeps its content. This reduces retained export resources without adding per-frame purges; it does not impose a limit on total process memory.
 
@@ -282,7 +283,7 @@ Reproduce on your devices with the example app: `node scripts/test-ios-device-ab
 | Frame accuracy | At 60 Hz, the preview draws the frame due at 99–100% of vsyncs in 30, 24 and 60 fps on both phones, and 97–100% in 4K with `yuv` frames on the Pixel 8a. On an iPhone 15 Pro at 120 Hz with Skia 3.9.1: 99.7–100% of the frames read back are exact, and a 4K 60 fps preview shows 355–358 of its 360 frames at about 120 draws/s. Every exported frame holds the right source frame, in both frame pixel formats ([beta.3](docs/VERIFICATION_0.1.0-beta.3.md) and [3.9.1](migration/skia-3.9.1/verification.md) verifications). |
 | iOS | iPhone 15 Pro: 61/61 benchmark cases pass with `yuv` frames, including the three that stopped on the video memory budget with BGRA ([beta.3 verification](docs/VERIFICATION_0.1.0-beta.3.md)). With Skia 3.9.1: 56/58 native XCTests pass, the other two being opt-in diagnostics. The smoke profile passes, and the frame-sync profile matches Skia 3.8.1's 43/58, with all 16 exports frame-exact ([3.9.1 verification](migration/skia-3.9.1/verification.md)). |
 | Android | Pixel 8a, Skia 3.9.1: CPU vs GPU decode comparison 10/10 cases (max channel error 1, including rotation, portrait and 4K); export checks of a color pattern and of a decoded rotated clip match CPU readback, now read back asynchronously. The EGL-free export writes Rec.709, limited range ([3.7.4](migration/skia-3.7.4/verification.md) and [3.9.1](migration/skia-3.9.1/verification.md) verifications). Instrumented tests: 126/127. The failure, a 4K preview throughput test, fails the same way on Skia 3.8.1. |
-| JavaScript / types | 247 tests in 11 suites, typecheck, package tests and 122 benchmark-harness tests pass; CI runs them on every pull request. |
+| JavaScript / types | 253 Jest tests in 11 suites, typecheck, package checks and 124 benchmark tests passed locally. |
 | Image / audio fidelity | Sampled SDR pixels and an exported color pattern are checked on Android; iOS exported files have the same byte size as with 3.0.6. Whole-image fidelity, HDR, audible output and A/V synchronization remain unqualified. |
 | Known issues | On Pixel 8a: a seek while playing a 4K sequence leaves the clock stalled, a paused seek into a 120-clip lazy montage does not show its frame, and Android 17 reports a missing file in words the harness does not recognize; all three predate beta.3. On iPhone, a 4K 60 fps preview with the deprecated `rgba` frames shows only about 235 of 360 frames: its 33 MB buffers keep a GPU wait to stay within the memory budget. With `ImageReader`, 1:1 exports are 5–16% larger files for matching sampled pixels. |
 | Long sessions | Not yet re-run since 3.0.6; the 3.0.6 results below are the latest. |

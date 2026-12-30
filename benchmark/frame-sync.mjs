@@ -204,7 +204,10 @@ export function formatFrameSyncReport(report) {
     const cadence = preview.cadence;
     const cadenceLine = cadence ? `    cadence: ${cadence.distinctFrames}/${cadence.dueFrames} distinct frames · ` +
       `${cadence.drawsPerSecond} draws/s · drawFrame p50 ${cadence.drawMs.p50?.toFixed(2)} ms, p95 ${cadence.drawMs.p95?.toFixed(2)} ms` : null;
-    const extra = [preview.conditions?.thermalState && `thermal ${preview.conditions.thermalState}`,
+    const extra = [
+      cadence?.overlayCommits != null &&
+        `overlays: ${cadence.overlayCommits} React commits · ${cadence.overlayCommitsPerSecond?.toFixed(1) ?? 'n/a'} commits/s`,
+      preview.conditions?.thermalState && `thermal ${preview.conditions.thermalState}`,
       preview.counters && Object.keys(preview.counters).length &&
         Object.entries(preview.counters).map(([key, value]) => `${key.replace(/^preview/, '')} ${value}`).join(' ')]
       .filter(Boolean).join(' · ');

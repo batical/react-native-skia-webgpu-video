@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import * as native from 'react-native';
-import { AlphaType, Canvas, ColorType, Image, Skia } from 'react-native-skia';
+import { AlphaType, Canvas, ColorType, Image, Rect, Skia } from 'react-native-skia';
 import type { SkCanvas, SkPaint, SkSurface } from 'react-native-skia';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import {
@@ -212,6 +212,41 @@ const previewCounters = () => {
   return Object.fromEntries(Object.entries(native).filter(([key]) => key.startsWith('preview')));
 };
 
+// Opt in by case ID. Keep the same video as preview-4k-hevc-60-noread.
+const overlayCases: PreviewCase[] = [{
+  id: 'preview-1080p-hevc-60-overlays', items: single('sync-hevc-1920x1080-60', 0, 6),
+  duration: 6, readback: false,
+}, {
+  id: 'preview-4k-hevc-60-overlays', items: single('sync-hevc-3840x2160-60', 0, 6),
+  duration: 6, readback: false,
+}];
+
+const extraPreviews: PreviewCase[] = [...overlayCases, {
+  id: 'preview-1080p-hevc-60-noread', items: single('sync-hevc-1920x1080-60', 0, 6),
+  duration: 6, readback: false,
+}];
+
+const extraExports: ExportCase[] = [30, 60].map((outputFps) => ({
+  id: `export-1080p-hevc-60-to-1080-${outputFps}`,
+  items: single('sync-hevc-1920x1080-60', 0, 6), duration: 6, outputFps, width: 1920, height: 1080,
+}));
+
+// Recreate 500 elements each update, changing one tenth of the bars.
+// Count React commits inside the Skia renderer, separately from video draws.
+function OverlayProbe({ onCommit }: { onCommit: () => void }) {
+  const [tick, setTick] = React.useState(0);
+  React.useLayoutEffect(() => {
+    onCommit();
+    const id = requestAnimationFrame(() => setTick(tick + 1));
+    return () => cancelAnimationFrame(id);
+  }, [tick, onCommit]);
+  return <>{Array.from({ length: 500 }, (_, i) => {
+    const height = 1 + (i + (i % 10 === 0 ? tick : 0)) % 7;
+    return <Rect key={i} x={10 + i % 25 * 12} y={10 + Math.floor(i / 25) * 8 - height}
+      width={4} height={height} color="#ffffff80" />;
+  })}</>;
+}
+
 function PreviewProbe({ run, directory, defaultFormat, frameRateVote, sampleConditions, onDone }:
   { run: PreviewCase; directory: string; defaultFormat?: VideoFramePixelFormat;
     frameRateVote?: Helpers['frameRateVote'];
@@ -223,6 +258,10 @@ function PreviewProbe({ run, directory, defaultFormat, frameRateVote, sampleCond
     [run, directory, framePixelFormat]);
   const ready = useRef(false);
   const complete = useRef(false);
+  const commits = useRef<number[]>([]);
+  const recordCommit = useCallback(() => {
+    if (ready.current && !complete.current) commits.current.push(performance.now());
+  }, []);
   const failure = useRef<unknown>(null);
   // One report per case, whichever comes first: the run's or the player's error.
   const reported = useRef(false);
@@ -337,7 +376,11 @@ function PreviewProbe({ run, directory, defaultFormat, frameRateVote, sampleCond
       const drawMs = [...played.drawMs].sort((a, b) => a - b);
       const measured = played.draws.filter((draw) => draw.time >= 0.5);
       const span = measured.length > 1 ? measured.at(-1)!.time - measured[0]!.time : 0;
+      const times = commits.current;
+      const elapsed = times.length > 1 ? times[times.length - 1]! - times[0]! : 0;
       const cadence = {
+        ...(overlayCases.includes(run) ? { overlayCommits: times.length,
+          overlayCommitsPerSecond: elapsed > 0 ? (times.length - 1) * 1000 / elapsed : null } : {}),
         draws: played.draws.length,
         distinctFrames: played.distinctFrames,
         // The frames due over the run, against which distinctFrames counts the frames never drawn.
@@ -392,6 +435,7 @@ function PreviewProbe({ run, directory, defaultFormat, frameRateVote, sampleCond
 
   return <Canvas style={{ width: 320, height: 180 }}>
     <Image image={currentFrame} x={0} y={0} width={320} height={180} />
+    {overlayCases.includes(run) && <OverlayProbe onCommit={recordCommit} />}
   </Canvas>;
 }
 
@@ -605,7 +649,8 @@ type Helpers = {
 /** Runs every preview case, one mounted at a time, then every export, and writes one report. */
 export function FrameSyncScreen({ helpers }: { helpers: Helpers }) {
   const selected = (id: string) => !helpers.caseIds?.length || helpers.caseIds.includes(id);
-  const previewCases = useMemo(() => PREVIEW_CASES.filter((run) => selected(run.id) &&
+  const previewCases = useMemo(() => (helpers.caseIds?.length
+    ? [...PREVIEW_CASES, ...extraPreviews] : PREVIEW_CASES).filter((run) => selected(run.id) &&
     run.items.every((item) => hasFixture(item.fixture))),
     // Fixed for the run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -639,7 +684,8 @@ export function FrameSyncScreen({ helpers }: { helpers: Helpers }) {
     (async () => {
       const outputDirectory = await helpers.outputDirectory();
       const exports = [];
-      for (const run of EXPORT_CASES.filter((entry) => selected(entry.id))) {
+      const exportCases = helpers.caseIds?.length ? [...EXPORT_CASES, ...extraExports] : EXPORT_CASES;
+      for (const run of exportCases.filter((entry) => selected(entry.id))) {
         setStatus(`Synchronisation des frames : ${run.id}…`);
         exports.push(await runExport(run, helpers.fixtureDirectory, outputDirectory, helpers.probe, helpers.remove,
           helpers.framePixelFormat));

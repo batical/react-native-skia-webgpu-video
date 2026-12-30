@@ -104,7 +104,7 @@ export async function runBenchmarks(adapter, options) {
   if (typeof adapter.now !== 'function' || typeof adapter.sleep !== 'function') throw new Error('Adapter needs monotonic now() and sleep(ms)');
   const seed = options.seed ?? DEFAULT_SEED;
   const profile = options.profile ?? 'full';
-  const catalog = buildCases({ seed, profile }).filter((scenario) => !options.caseIds || options.caseIds.includes(scenario.id));
+  const catalog = buildCases({ seed, profile, includeHDExports: !!options.caseIds?.length }).filter((scenario) => !options.caseIds || options.caseIds.includes(scenario.id));
   if (!catalog.length) throw new Error('No workloads match the requested case IDs');
   const repetitions = options.repetitions ?? 3;
   if (!Number.isInteger(repetitions) || repetitions < 1) throw new Error('Repetitions must be a positive integer');

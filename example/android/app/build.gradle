@@ -19,6 +19,9 @@ react {
 tasks.matching { it.name.startsWith("createBundle") && it.name.endsWith("JsAndAssets") }.configureEach {
     inputs.files(fileTree("../../../src") { include "**/*.ts", "**/*.tsx" })
     inputs.files(fileTree("../../../benchmark") { include "*.mjs" })
+    // The benchmark reads package versions at runtime. A dependency update
+    // also changes the renderer even if the app and library sources are unchanged.
+    inputs.files("../../../package.json", "../../../package-lock.json", "../../package.json")
     inputs.file(file("../../fixtures/manifest.json"))
 }
 
