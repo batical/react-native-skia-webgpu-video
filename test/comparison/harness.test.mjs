@@ -866,3 +866,13 @@ test('mixed export final cleanup is the same completed cycle as the last export'
   assert.deepEqual(row.memory.rssBytes.candidateTrends[0].cycles, [10, 14]);
   assert.deepEqual(after, original, 'Raw telemetry must stay untouched');
 });
+
+test('optional Full HD exports preserve the default catalog and match the source orientation', () => {
+  const cases = buildCases({ includeHDExports: true });
+  assert.deepEqual(cases.slice(0, -4), buildCases());
+  for (const { id, composition, output } of cases.slice(-4)) {
+    assert.equal(id, `export-${output.width}x${output.height}-${output.codec}`);
+    assert.equal(composition.duration, 6);
+    assert.equal(composition.items[0].fixture, output.width === 1920 ? 'h264-1080p30-audio' : 'h264-1080x1920');
+  }
+});

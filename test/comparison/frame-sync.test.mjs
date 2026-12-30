@@ -135,6 +135,14 @@ test('the report formats every case', () => {
   assert.equal(lines.length, 3);
 });
 
+test('overlay commit rate is reported separately from video cadence', () => {
+  const lines = formatFrameSyncReport({ previews: [{ id: 'preview-4k-hevc-60-overlays', status: 'passed',
+    cadence: { distinctFrames: 360, dueFrames: 360, drawsPerSecond: 60, drawMs: { p50: 1, p95: 2 },
+      overlayCommits: 450, overlayCommitsPerSecond: 75.123 } }] });
+  assert.match(lines.join('\n'), /60 draws\/s/);
+  assert.match(lines.join('\n'), /450 React commits · 75\.1 commits\/s/);
+});
+
 const skipFixtures = !existsSync(manifestUrl) ? 'sync fixtures not generated' :
   spawnSync('ffmpeg', ['-version']).status !== 0 ? 'ffmpeg not installed' : false;
 

@@ -40,7 +40,7 @@ export function materializeComposition(composition, directory) {
 }
 
 /** Every legacy stress composition is always present; missing media is a skip. */
-export function buildCases({ seed = DEFAULT_SEED, profile = 'full' } = {}) {
+export function buildCases({ seed = DEFAULT_SEED, profile = 'full', includeHDExports = false } = {}) {
   if (!['smoke', 'full', 'soak'].includes(profile)) throw new Error(`Unknown profile: ${profile}`);
   const random = randomSource(seed);
   const scenarios = [];
@@ -122,6 +122,20 @@ export function buildCases({ seed = DEFAULT_SEED, profile = 'full' } = {}) {
   // 1080×1080. Added last so every earlier case keeps its random timings.
   for (const codec of ['h264', 'hevc']) {
     add(`export-4k-${codec}`, makeSequence([{ fixture: 'real-bridge-4k30-long', duration: 30 }]), ['export'], { output: { width: 3840, height: 2160, frameRate: 30, bitRate: 40_000_000, codec, encoderMode: 'copy' }, validation: ['pixels', 'presentation-timestamps', 'actual-codec'] });
+  }
+  // Opt-in extensions preserve the original 67 cases and their seeded inputs.
+  if (includeHDExports) {
+    for (const codec of ['h264', 'hevc']) {
+      for (const [fixture, width, height] of [
+        ['h264-1080p30-audio', 1920, 1080],
+        ['h264-1080x1920', 1080, 1920],
+      ]) {
+        add(`export-${width}x${height}-${codec}`, makeSequence([{ fixture, duration: 6 }]), ['export'], {
+          output: { width, height, frameRate: 30, bitRate: 12_000_000, codec, encoderMode: 'copy' },
+          validation: ['presentation-timestamps', 'actual-codec'],
+        });
+      }
+    }
   }
   const smokeIds = new Set(['single-h264-638x358.mp4', '4k-x8-lazy-maxLongSide1280', 'encode-h264-copy', 'cancel-before-export', 'seek-past-end-resume']);
   return profile === 'smoke' ? scenarios.filter((scenario) => smokeIds.has(scenario.id)) : scenarios;
